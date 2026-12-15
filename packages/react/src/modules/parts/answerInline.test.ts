@@ -186,6 +186,23 @@ test('an asterisk with a space on both sides is text, inside bold and italic wor
   assert.deepEqual(inlineRuns('*2 * 12* and 3 * 4'), [em(plain('2 * 12')), plain(' and 3 * 4')]);
 });
 
+// CommonMark reads an asterisk between two letters or digits as text inside bold words, since it may both open and
+// close and so does not close their pair of two: `**5*3 = 15**` is bold, as a model writes a sum or a container
+// count, and it showed an asterisk, the 5 in italics and two asterisks after the 15.
+test('an asterisk between two letters or digits is text inside bold words, unless an asterisk after it closes', () => {
+  const lines: [string, InlineRun[]][] = [
+    ['**5*3 = 15**', [strong(plain('5*3 = 15'))]],
+    ['**1*20ft container** booked', [strong(plain('1*20ft container')), plain(' booked')]],
+    ['see **5*3** and **6*2**', [plain('see '), strong(plain('5*3')), plain(' and '), strong(plain('6*2'))]],
+    ['**a*b *c* d**', [strong(plain('a*b '), em(plain('c')), plain(' d'))]],
+    ['**foo*bar*baz**', [strong(plain('foo'), em(plain('bar')), plain('baz'))]],
+    ['**foo*bar***', [strong(plain('foo'), em(plain('bar')))]],
+  ];
+  for (const [line, runs] of lines) {
+    assert.deepEqual(inlineRuns(line), runs, line);
+  }
+});
+
 test('bold words the stream has not closed yet show no word in italics that is not', () => {
   assert.deepEqual(inlineRuns('**I\'d pick *Pira'), [plain('**I\'d pick *Pira')]);
   assert.deepEqual(inlineRuns('**I\'d pick *Piranesi* to'), [
@@ -317,8 +334,9 @@ const OLD_ADDRESS = String.raw`(?:[^\s()\]>"'\x60*]*(?:\([^\s()\]>"'\x60*]*\)|[^
 // above keep their numbers. A run of text holds an escape whole.
 const OLD_ESCAPE = String.raw`\\([!-/:-@[-\x60{-~])`;
 const OLD_PLAIN = String.raw`(?:\\.|[^*\\\n])`;
+const OLD_WORD = String.raw`[^\s!-/:-@[-\x60{-~]`;
 const OLD_STRONG = String.raw`\*\*((?!\*\*)(?:${OLD_PLAIN}|\*(?:\\.|[^*\s\\])${OLD_PLAIN}*(?<!\s)\*`
-  + String.raw`|(?<=\s)\*(?=\s))*)\*\*`;
+  + String.raw`|(?<=\s)\*(?=\s)|(?<=${OLD_WORD})\*(?=${OLD_WORD})(?!${OLD_PLAIN}*(?<!\s)\*(?!\*)))*)\*\*`;
 const OLD_STRONG_PAIR = String.raw`\*\*${OLD_PLAIN}+\*\*`;
 const OLD_EM = String.raw`\*((?=\\.|[^*\s\\]|${OLD_STRONG_PAIR})(?:${OLD_PLAIN}|${OLD_STRONG_PAIR}|(?<=\s)\*(?=\s))*`
   + String.raw`(?<!\s))\*(?!\*${OLD_PLAIN}+\*\*)`;
