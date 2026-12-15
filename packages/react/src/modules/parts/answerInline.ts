@@ -62,10 +62,16 @@ const WORD_CHARACTER = String.raw`[^\s!-/:-@[-\x60{-~]`;
 const WORD_ASTERISK = String.raw`(?<=${WORD_CHARACTER})\*(?=${WORD_CHARACTER})(?!${PLAIN}*(?<!\s)\*(?!\*))`;
 const EM_PAIR = String.raw`\*(?:\\.|[^*\s\\])${PLAIN}*(?<!\s)\*`;
 const STRONG_PAIR = String.raw`\*\*${PLAIN}+\*\*`;
-const STRONG_WORDS = String.raw`(?!\*\*)${PLAIN}*(?:(?:${EM_PAIR}|${SPACED_ASTERISK}|${WORD_ASTERISK})${PLAIN}*)*`;
+const STRONG_WORDS = String.raw`(?!\*\*)${PLAIN}*(?:(?:${EM_PAIR}|${SPACED_ASTERISK})${PLAIN}*)*`;
+// Bold words read past an asterisk between two letters or digits only where they neither start nor end on a space
+// or a tab, as CommonMark reads bold marks: a pair followed by a space opens nothing, and a pair after a space closes
+// nothing. Read past it there too, `** a*b **` and `**\ta*b\t**` showed as bold, where CommonMark and the module
+// before showed their asterisks. Bold words that read past no such asterisk are read as before.
+const WORD_STRONG_WORDS = String.raw`(?!\s)(?!\*\*)${PLAIN}*`
+  + String.raw`(?:(?:${EM_PAIR}|${SPACED_ASTERISK}|${WORD_ASTERISK})${PLAIN}*)*(?<!\s)`;
 const EM_WORDS = String.raw`(?=\\.|[^*\s\\]|${STRONG_PAIR})${PLAIN}*`
   + String.raw`(?:(?:${STRONG_PAIR}|${SPACED_ASTERISK})${PLAIN}*)*(?<!\s)`;
-const STRONG = new RegExp(String.raw`\*\*(${STRONG_WORDS})\*\*`, 'y');
+const STRONG = new RegExp(String.raw`\*\*(${WORD_STRONG_WORDS}|${STRONG_WORDS})\*\*`, 'y');
 const IMAGE_TAIL = new RegExp(linkTail(IMAGE_SOURCE), 'y');
 const LINK_TAIL = new RegExp(linkTail(`(?:${ANGLED_HREF}|${BARE_HREF})`), 'y');
 const ADDRESS = new RegExp(String.raw`\b((?:https?:\/\/|www\.)${BARE_ADDRESS})`, 'iy');
